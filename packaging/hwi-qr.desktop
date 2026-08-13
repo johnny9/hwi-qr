@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=hwi-qr External Signer
+Comment=Air-gapped QR external signer for Bitcoin Core
+Exec=hwi-qr enumerate
+Icon=hwi-qr
+Terminal=false
+Categories=Finance;Utility;
+NoDisplay=true

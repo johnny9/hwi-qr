@@ -1,0 +1,64 @@
+diff --git a/src/Makefile.in b/src/Makefile.in
+index e05a171..d6a5438 100644
+--- a/src/Makefile.in
++++ b/src/Makefile.in
+@@ -54,6 +54,12 @@ ur-encoder.o : ur-encoder.hpp ur.hpp utils.hpp fountain-encoder.hpp
+ ur-decoder.o : ur-decoder.hpp ur.hpp bytewords.hpp fountain-decoder.hpp
+ 
++%.o: %.c
++	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
++
++%.o: %.cpp
++	$(COMPILER) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
++
+ HEADERS = \
+ 	bc-ur.hpp \
+ 	ur.hpp \
+
+diff --git a/src/fountain-decoder.cpp b/src/fountain-decoder.cpp
+index 082961b..f37df4b 100644
+--- a/src/fountain-decoder.cpp
++++ b/src/fountain-decoder.cpp
+@@ -155,6 +155,18 @@ void FountainDecoder::process_mixed_part(const Part& p) {
+ }
+ 
+ bool FountainDecoder::validate_part(const FountainEncoder::Part& p) {
++    // QR data is untrusted. Bound metadata before allocating the expected-part
++    // set, and require the part count to match the padded fragment layout.
++    // Allow the 10 MiB application payload plus the largest CBOR byte-string header.
++    static constexpr size_t max_message_len = 10 * 1024 * 1024 + 9;
++    static constexpr size_t max_fragment_len = 4096;
++    static constexpr size_t max_part_count = 4096;
++    if(p.message_len() == 0 || p.message_len() > max_message_len) return false;
++    if(p.data().empty() || p.data().size() > max_fragment_len) return false;
++    const auto expected_parts = (p.message_len() + p.data().size() - 1) / p.data().size();
++    if(p.seq_len() == 0 || p.seq_len() > max_part_count || p.seq_len() != expected_parts) return false;
++    if(p.seq_num() == 0) return false;
++
+     // If this is the first part we've seen
+     if(!_expected_part_indexes.has_value()) {
+         // Record the things that all the other parts we see will have to match to be valid.
+diff --git a/src/cbor-lite.hpp b/src/cbor-lite.hpp
+index d4c9c04..5312270 100644
+--- a/src/cbor-lite.hpp
++++ b/src/cbor-lite.hpp
+@@ -9,6 +9,7 @@
+ // COPYRIGHT.md file in the top-level folder of the CBOR-lite software
+ // distribution.
+ 
++#include <cstdint>
+ #include <exception>
+ #include <iterator>
+ #include <string>
+diff --git a/src/xoshiro256.cpp b/src/xoshiro256.cpp
+index 8a9df99..229099a 100644
+--- a/src/xoshiro256.cpp
++++ b/src/xoshiro256.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include "xoshiro256.hpp"
+ #include <limits>
++#include <cstring>
+ 
+ using namespace std;
+ 

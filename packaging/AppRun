@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export PATH="$APPDIR/usr/bin${PATH:+:$PATH}"
+exec "$APPDIR/usr/bin/hwi-qr" "$@"
